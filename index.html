@@ -76,7 +76,6 @@
       <div><h1>CodeDo Dashboard</h1><div class="sub" id="updated" style="margin:0"></div><div class="error" id="syncError"></div></div>
       <div class="controls">
         <label class="toggle"><input type="checkbox" role="switch" id="mine"><span></span>My accounts</label>
-        <button id="emails" title="Which emails are yours">✎</button>
         <select id="range" aria-label="Which users"><option value="0">All time</option><option value="30">Active in last 30 days</option><option value="7">Active in last 7 days</option><option value="1">Active in last 24 hours</option></select>
         <button id="sync" class="primary">⟳ Sync</button>
         <button id="forget">Clear data</button>
@@ -124,13 +123,13 @@ const DAY = 86400000;
 const within = (date, days) => date && Date.now() - new Date(date) < days * DAY;
 const isTest = (r) => String(r.pro_plan || '').startsWith('test-');
 let all = [], everyone = [], sortKey = 'updated_at', sortDown = true;
-// Your own accounts: left out of every number and list unless the "My accounts" switch is on. Typed in with ✎ and kept in this browser.
 const SUPABASE_URL = 'https://cydplfniezcanupxoknf.supabase.co';
 const DATA_KEY = 'codedo-dashboard-data';
-const EMAILS_KEY = 'codedo-dashboard-my-emails';
-let myEmails = [];
-try { myEmails = JSON.parse(localStorage.getItem(EMAILS_KEY)) || []; } catch { /* none yet */ }
-const isMine = (r) => myEmails.includes(String(r.email || '').trim().toLowerCase());
+// Your own accounts: left out of every number and list unless the "My accounts" switch is on. Their emails are kept as fingerprints, so
+// the addresses themselves are not readable in this public code.
+const fingerprint = (text) => { let a = 0xdeadbeef, b = 0x41c6ce57; for (const ch of text) { const c = ch.codePointAt(0); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); } a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909); b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909); return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36); };
+const MY_ACCOUNTS = ["1dpkdmcwpxo", "i51x5i0b9q"];
+const isMine = (r) => MY_ACCOUNTS.includes(fingerprint(String(r.email || '').trim().toLowerCase()));
 let secret = ''; // the key, in memory only: gone when the page is closed or reloaded
 
 function tally(rows, pick) {
@@ -326,17 +325,8 @@ $('cancel').onclick = load;
 $('key').onkeydown = (e) => { if (e.key === 'Enter') $('save').click(); };
 $('sync').onclick = sync;
 $('forget').onclick = () => { if (confirm('Delete the saved data from this browser?')) { localStorage.removeItem(DATA_KEY); secret = ''; load(); } };
-function askEmails() {
-  const typed = prompt('Your own email addresses, separated by commas:', myEmails.join(', '));
-  if (typed === null) return;
-  myEmails = typed.split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
-  localStorage.setItem(EMAILS_KEY, JSON.stringify(myEmails));
-  render();
-}
-$('emails').onclick = askEmails;
 $('range').onchange = render;
-// The first time, the switch asks which emails are yours (until it knows, there is nothing for it to show or hide).
-$('mine').onchange = () => { if (!myEmails.length) askEmails(); render(); };
+$('mine').onchange = render;
 $('search').oninput = render;
 $('who').onchange = render;
 $('csv').onclick = exportCsv;
