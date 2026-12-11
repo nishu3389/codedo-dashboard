@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://cydplfniezcanupxoknf.supabase.co; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CodeDo Dashboard</title>
+<style>
+  :root { color-scheme: light; --page:#f9f9f7; --card:#fcfcfb; --ink:#0b0b0b; --ink2:#52514e; --muted:#898781; --grid:#e1e0d9; --border:rgba(11,11,11,.10); --bar:#2a78d6; --track:#eef0f2; }
+  @media (prefers-color-scheme: dark) { :root { color-scheme: dark; --page:#0d0d0d; --card:#1a1a19; --ink:#fff; --ink2:#c3c2b7; --muted:#898781; --grid:#2c2c2a; --border:rgba(255,255,255,.10); --bar:#3987e5; --track:#262624; } }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--page); color:var(--ink); font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif; }
+  main { max-width:1200px; margin:0 auto; padding:24px; }
+  header { display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; margin-bottom:18px; }
+  h1 { font-size:22px; margin:0; } h2 { font-size:15px; margin:0 0 2px; } h3 { font-size:13px; margin:18px 0 8px; color:var(--ink2); }
+  .sub { color:var(--muted); font-size:12.5px; margin:0 0 14px; }
+  button, select, input { font:inherit; color:var(--ink); background:var(--card); border:1px solid var(--border); border-radius:8px; padding:7px 12px; }
+  button { cursor:pointer; } button:disabled { opacity:.6; cursor:default; }
+  button.primary { background:var(--bar); border-color:var(--bar); color:#fff; font-weight:600; }
+  .controls { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:16px; min-width:0; }
+  .tiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px; margin-bottom:12px; }
+  .tile .label { color:var(--ink2); font-size:12.5px; } .tile .value { font-size:30px; font-weight:600; margin:2px 0; } .tile .note { color:var(--muted); font-size:12px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(340px,1fr)); gap:12px; margin-bottom:12px; }
+  .bar { display:grid; grid-template-columns:minmax(80px,38%) 1fr auto; gap:10px; align-items:center; padding:4px 0; }
+  .bar .name { color:var(--ink2); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .bar .track { height:10px; } .bar .fill { height:10px; background:var(--bar); border-radius:0 4px 4px 0; min-width:2px; }
+  .bar .num { font-variant-numeric:tabular-nums; min-width:72px; text-align:right; }
+  .bar:hover { background:var(--track); }
+  .columns { display:flex; align-items:flex-end; gap:2px; height:140px; border-bottom:1px solid var(--grid); }
+  .column { flex:1; height:100%; display:flex; flex-direction:column; justify-content:flex-end; align-items:center; }
+  .column i { display:block; width:100%; max-width:24px; background:var(--bar); border-radius:4px 4px 0 0; }
+  .column:hover { background:var(--track); }
+  .axis { display:flex; justify-content:space-between; color:var(--muted); font-size:12px; margin-top:6px; }
+  .scroll { overflow:auto; max-height:560px; }
+  table { border-collapse:collapse; width:100%; font-size:13px; }
+  th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--grid); white-space:nowrap; }
+  th { position:sticky; top:0; background:var(--card); color:var(--ink2); font-weight:600; cursor:pointer; }
+  td.n, th.n { text-align:right; font-variant-numeric:tabular-nums; }
+  .pill { border:1px solid var(--border); border-radius:99px; padding:1px 8px; font-size:12px; }
+  .empty { color:var(--muted); }
+  #setup { max-width:520px; margin:60px auto; } #setup input { width:100%; margin:8px 0; } #setup li { margin-bottom:4px; }
+  .error { color:#d03b3b; }
+  .toggle { display:flex; align-items:center; gap:8px; cursor:pointer; color:var(--ink2); }
+  .toggle input { position:absolute; opacity:0; width:1px; height:1px; padding:0; }
+  .toggle span { width:34px; height:20px; border-radius:10px; background:var(--grid); position:relative; border:1px solid var(--border); }
+  .toggle span::after { content:''; position:absolute; top:2px; left:2px; width:14px; height:14px; border-radius:50%; background:#fff; box-shadow:0 1px 2px rgba(0,0,0,.3); transition:left .15s; }
+  .toggle input:checked + span { background:var(--bar); } .toggle input:checked + span::after { left:16px; }
+  .toggle input:focus-visible + span { outline:2px solid var(--bar); outline-offset:2px; }
+  .id { cursor:pointer; color:var(--ink2); font-size:12px; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<main>
+  <div id="status" class="empty">Loading…</div>
+
+  <section id="setup" class="card" hidden>
+    <h2>Sync with Supabase</h2>
+    <p class="sub">Paste your <b>service_role</b> key. It is used for this visit only and is never saved.</p>
+    <ol>
+      <li>Open your project on supabase.com</li>
+      <li>Go to <b>Project Settings → API Keys → Legacy API keys</b></li>
+      <li>Copy the <b>service_role</b> key (it starts with <code>eyJ</code>)</li>
+    </ol>
+    <input id="key" type="password" placeholder="Paste the service_role key" autocomplete="off">
+    <button id="save" class="primary">Sync</button>
+    <button id="cancel">Cancel</button>
+    <p id="setupError" class="error"></p>
+  </section>
+
+  <div id="app" hidden>
+    <header>
+      <div><h1>CodeDo Dashboard</h1><div class="sub" id="updated" style="margin:0"></div><div class="error" id="syncError"></div></div>
+      <div class="controls">
+        <label class="toggle"><input type="checkbox" role="switch" id="mine"><span></span>My accounts</label>
+        <button id="emails" title="Which emails are yours">✎</button>
+        <select id="range" aria-label="Which users"><option value="0">All time</option><option value="30">Active in last 30 days</option><option value="7">Active in last 7 days</option><option value="1">Active in last 24 hours</option></select>
+        <button id="sync" class="primary">⟳ Sync</button>
+        <button id="forget">Clear data</button>
+      </div>
+    </header>
+
+    <div class="tiles" id="tiles"></div>
+
+    <div class="grid">
+      <div class="card"><h2>Last seen</h2><p class="sub">Phones by the last day they synced, past 30 days</p><div id="lastSeen"></div></div>
+      <div class="card"><h2>New sign-ins</h2><p class="sub">First Google sign-in per phone, past 30 days</p><div id="signins"></div></div>
+    </div>
+
+    <div class="grid">
+      <div class="card"><h2>Where code is run</h2><p class="sub">Programs run, by part of the app</p><div id="runs"></div></div>
+      <div class="card"><h2>How engaged are users?</h2><p class="sub">Phones by number of programs run</p><div id="engagement"></div></div>
+      <div class="card"><h2>Coins held</h2><p class="sub">Phones by wallet balance</p><div id="coins"></div></div>
+    </div>
+
+    <div class="grid">
+      <div class="card"><h2>Countries</h2><p class="sub">From the phone's language setting</p><div id="countries"></div></div>
+      <div class="card"><h2>Phone brands</h2><p class="sub">And Android versions</p><div id="brands"></div><h3>Android version</h3><div id="android"></div></div>
+      <div class="card"><h2>App versions</h2><p class="sub">What people are running</p><div id="versions"></div></div>
+    </div>
+
+    <div class="grid">
+      <div class="card"><h2>Learner goals</h2><p class="sub">From Edit profile (only those who filled it in)</p><div id="goals"></div><h3>Experience</h3><div id="experience"></div></div>
+      <div class="card"><h2>Video ads</h2><p class="sub">Why a video could not be shown</p><div id="adFails"></div><h3>Most common messages</h3><div id="adMessages"></div></div>
+      <div class="card"><h2>Pro plans</h2><p class="sub">Phones reporting Pro. “test-” plans are your pretend purchases.</p><div id="plans"></div></div>
+    </div>
+
+    <div class="card">
+      <header style="margin-bottom:10px"><div><h2>Users</h2><div class="sub" id="count" style="margin:0"></div></div>
+        <div class="controls"><input id="search" placeholder="Search name, email, ID, device, country"><select id="who" aria-label="Filter"><option value="all">Everyone</option><option value="signed">Signed in</option><option value="pro">Pro</option></select><button id="csv">Export CSV</button></div></header>
+      <div class="scroll"><table><thead id="head"></thead><tbody id="body"></tbody></table></div>
+    </div>
+  </div>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+const num = (n) => Math.round(n).toLocaleString();
+const sum = (rows, key) => rows.reduce((total, r) => total + (r[key] || 0), 0);
+const DAY = 86400000;
+const within = (date, days) => date && Date.now() - new Date(date) < days * DAY;
+const isTest = (r) => String(r.pro_plan || '').startsWith('test-');
+let all = [], everyone = [], sortKey = 'updated_at', sortDown = true;
+// Your own accounts: left out of every number and list unless the "My accounts" switch is on. Typed in with ✎ and kept in this browser.
+const SUPABASE_URL = 'https://cydplfniezcanupxoknf.supabase.co';
+const DATA_KEY = 'codedo-dashboard-data';
+const EMAILS_KEY = 'codedo-dashboard-my-emails';
+let myEmails = [];
+try { myEmails = JSON.parse(localStorage.getItem(EMAILS_KEY)) || []; } catch { /* none yet */ }
+const isMine = (r) => myEmails.includes(String(r.email || '').trim().toLowerCase());
+let secret = ''; // the key, in memory only: gone when the page is closed or reloaded
+
+function tally(rows, pick) {
+  const counts = new Map();
+  rows.forEach((r) => { const k = pick(r); if (k) counts.set(k, (counts.get(k) || 0) + 1); });
+  return [...counts].sort((a, b) => b[1] - a[1]);
+}
+
+/** Horizontal bars, one colour: [label, value] pairs. Past `max` rows the rest are added up as "Other". */
+function bars(id, entries, { max = 8, share = true } = {}) {
+  if (entries.length > max) entries = [...entries.slice(0, max - 1), ['Other', entries.slice(max - 1).reduce((t, e) => t + e[1], 0)]];
+  const total = entries.reduce((t, e) => t + e[1], 0);
+  const top = Math.max(...entries.map((e) => e[1]), 1);
+  $(id).innerHTML = total === 0 ? '<div class="empty">No data yet</div>' : entries.map(([label, value]) => {
+    const pct = Math.round((value / total) * 100);
+    return `<div class="bar" title="${esc(label)}: ${num(value)} (${pct}%)"><span class="name">${esc(label)}</span><span class="track"><div class="fill" style="width:${(value / top) * 100}%;${value ? '' : 'display:none'}"></div></span><span class="num">${num(value)}${share ? ` · ${pct}%` : ''}</span></div>`;
+  }).join('');
+}
+
+/** One column per day for the past 30 days. */
+function daily(id, rows, key) {
+  const dayKey = (d) => new Date(d).toLocaleDateString('en-CA');
+  const label = (d) => d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  const days = Array.from({ length: 30 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - (29 - i)); return d; });
+  const counts = new Map(tally(rows, (r) => r[key] && dayKey(r[key])));
+  const values = days.map((d) => counts.get(dayKey(d)) || 0);
+  const top = Math.max(...values, 1);
+  $(id).innerHTML = `<div class="sub" style="margin:0 0 6px">Peak ${num(Math.max(...values))} · total ${num(values.reduce((a, b) => a + b, 0))}</div><div class="columns">${days.map((d, i) =>
+    `<div class="column" title="${label(d)}: ${values[i]}"><i style="height:${(values[i] / top) * 100}%"></i></div>`).join('')}</div><div class="axis"><span>${label(days[0])}</span><span>${label(days[14])}</span><span>Today</span></div>`;
+}
+
+const buckets = (rows, value, ranges) => ranges.map(([label, lo, hi]) => [label, rows.filter((r) => { const v = value(r); return v !== null && v >= lo && v <= hi; }).length]);
+const devicePart = (r, i) => String(r.device || '').split('·')[i]?.trim();
+
+/** "CN" → "China". Anything that is not a country code is shown as it is. */
+const regions = (() => { try { return new Intl.DisplayNames(['en'], { type: 'region' }); } catch { return null; } })();
+const country = (code) => { try { return (code && regions?.of(code)) || code; } catch { return code; } };
+
+function render() {
+  all = $('mine').checked ? everyone : everyone.filter((r) => !isMine(r));
+  const days = Number($('range').value);
+  const rows = days ? all.filter((r) => within(r.updated_at, days)) : all;
+  const signed = rows.filter((r) => r.email);
+  const accounts = new Set(signed.map((r) => r.email)).size;
+  const pro = rows.filter((r) => r.is_pro);
+  const paid = pro.filter((r) => !isTest(r)).length;
+  const runs = sum(rows, 'total_run_count');
+  const pct = (n) => (rows.length ? Math.round((n / rows.length) * 100) : 0);
+  const tiles = [
+    ['Phones', num(rows.length), `${num(all.filter((r) => within(r.updated_at, 7)).length)} active in the last 7 days`],
+    ['Signed-in accounts', num(accounts), `${pct(signed.length)}% of phones are signed in`],
+    ['Pro', num(paid), `${num(pro.length - paid)} test`],
+    ['Programs run', num(runs), `${rows.length ? (runs / rows.length).toFixed(1) : 0} per phone`],
+    ['Video ads shown', num(sum(rows, 'video_ads_shown')), `${num(sum(rows, 'ad_fail_offline') + sum(rows, 'ad_fail_blocked') + sum(rows, 'ad_fail_ours'))} could not be shown`],
+    ['Coins held', num(sum(rows, 'coins')), 'across all wallets'],
+  ];
+  $('tiles').innerHTML = tiles.map(([l, v, n]) => `<div class="card tile"><div class="label">${l}</div><div class="value">${v}</div><div class="note">${n}</div></div>`).join('');
+  daily('lastSeen', rows, 'updated_at');
+  daily('signins', rows, 'signed_in_at');
+  bars('runs', [['Lessons', sum(rows, 'run_lesson')], ['Practice: Write & Run', sum(rows, 'run_task_problem')], ['Practice: Debug', sum(rows, 'run_task_debug')], ['Try it', sum(rows, 'run_try_it')], ['Code Editor', sum(rows, 'run_free_style')]].sort((a, b) => b[1] - a[1]));
+  bars('engagement', buckets(rows, (r) => r.total_run_count || 0, [['Never ran code', 0, 0], ['1–5 runs', 1, 5], ['6–20 runs', 6, 20], ['21–100 runs', 21, 100], ['Over 100', 101, Infinity]]));
+  bars('coins', buckets(rows, (r) => r.coins ?? null, [['0–9', -Infinity, 9], ['10–49', 10, 49], ['50–99', 50, 99], ['100–249', 100, 249], ['250 or more', 250, Infinity]]));
+  bars('countries', tally(rows, (r) => country(r.locale)));
+  bars('brands', tally(rows, (r) => devicePart(r, 0)?.split(' ')[0]?.toLowerCase().replace(/^./, (c) => c.toUpperCase())), { max: 6 });
+  bars('android', tally(rows, (r) => devicePart(r, 1)), { max: 5 });
+  bars('versions', tally(rows, (r) => r.app_version));
+  bars('goals', tally(rows, (r) => String(r.profile || '').split('·')[0].trim()), { max: 6 });
+  bars('experience', tally(rows, (r) => String(r.profile || '').split('·')[1]?.trim()), { max: 5 });
+  bars('adFails', [['No internet', sum(rows, 'ad_fail_offline')], ['Blocked on the phone', sum(rows, 'ad_fail_blocked')], ['Our side / AdMob', sum(rows, 'ad_fail_ours')]]);
+  const messages = new Map();
+  rows.forEach((r) => Object.entries(r.ad_fail_messages || {}).forEach(([m, n]) => messages.set(m, (messages.get(m) || 0) + Number(n))));
+  bars('adMessages', [...messages].sort((a, b) => b[1] - a[1]).slice(0, 5), { share: false });
+  if (all.length && !('is_pro' in all[0])) $('plans').innerHTML = '<div class="empty">Pro is not being recorded in the database yet.</div>';
+  else bars('plans', tally(pro, (r) => r.pro_plan || 'unknown'));
+  table(rows);
+}
+
+const day = (v) => (v ? new Date(v).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
+const COLUMNS = [
+  ['ID', 'device_id'], ['Name', 'name'], ['Email', 'email'], ['Phones', 'phones', true], ['Pro', 'pro_plan'], ['Runs', 'total_run_count', true], ['Coins', 'coins', true], ['Ads', 'video_ads_shown', true],
+  ['Country', 'locale'], ['Device', 'device'], ['Version', 'app_version'], ['Goal', 'profile'], ['Signed in', 'signed_in_at'], ['Last seen', 'updated_at'],
+];
+/**
+ * The database has one row per phone. Here the rows of one signed-in account become one: counts and coins are added up, other details come
+ * from the phone seen most recently, and "Signed in" is the first time on any of them. Signed-out phones stay as they are.
+ */
+const ADDED = ['total_run_count', 'video_ads_shown', 'coins', 'run_lesson', 'run_task_problem', 'run_task_debug', 'run_try_it', 'run_free_style', 'ad_fail_offline', 'ad_fail_blocked', 'ad_fail_ours'];
+function byPerson(rows) {
+  const people = new Map();
+  [...rows].sort((a, b) => String(b.updated_at).localeCompare(String(a.updated_at))).forEach((r) => {
+    const id = r.email ? r.email.trim().toLowerCase() : r.device_id;
+    const person = people.get(id);
+    const phones = 1 + (r.other_devices?.length || 0); // a merged row remembers its other phones
+    if (!person) { people.set(id, { ...r, phones }); return; }
+    person.phones += phones;
+    ADDED.forEach((k) => { if (r[k] !== null && r[k] !== undefined) person[k] = (person[k] || 0) + r[k]; });
+    ['name', 'profile', 'locale', 'device', 'app_version'].forEach((k) => { person[k] = person[k] || r[k]; });
+    if (r.signed_in_at && (!person.signed_in_at || r.signed_in_at < person.signed_in_at)) person.signed_in_at = r.signed_in_at;
+    // Pro on any phone counts; a real plan wins over a test one.
+    if (r.is_pro && (!person.is_pro || (isTest(person) && !isTest(r)))) { person.is_pro = true; person.pro_plan = r.pro_plan; }
+  });
+  return [...people.values()];
+}
+
+let shown = [];
+function table(phones) {
+  const rows = byPerson(phones);
+  const q = $('search').value.trim().toLowerCase();
+  const who = $('who').value;
+  shown = rows.filter((r) => (who === 'all' || (who === 'signed' ? r.email : r.is_pro)) && (!q || [r.device_id, ...(r.other_devices || []), r.name, r.email, r.device, r.locale, country(r.locale), r.area].join(' ').toLowerCase().includes(q)));
+  shown.sort((a, b) => { const x = a[sortKey] ?? '', y = b[sortKey] ?? ''; const c = typeof x === 'number' || typeof y === 'number' ? (Number(x) || 0) - (Number(y) || 0) : String(x).localeCompare(String(y)); return sortDown ? -c : c; });
+  $('count').textContent = `${num(shown.length)} users, one row per account (or per phone if signed out)${shown.length > 500 ? ', first 500 shown' : ''}. Click a column to sort.`;
+  $('head').innerHTML = `<tr>${COLUMNS.map(([l, k, n]) => `<th data-key="${k}" class="${n ? 'n' : ''}">${l}${k === sortKey ? (sortDown ? ' ↓' : ' ↑') : ''}</th>`).join('')}</tr>`;
+  $('body').innerHTML = shown.slice(0, 500).map((r) => `<tr>${COLUMNS.map(([, k, n]) => {
+    if (k === 'signed_in_at' || k === 'updated_at') return `<td>${day(r[k])}</td>`;
+    if (k === 'pro_plan') return `<td>${r.is_pro ? `<span class="pill">★ ${esc(r.pro_plan || 'Pro')}</span>` : '—'}</td>`;
+    // The row's unique key, shortened; a click copies all of it.
+    if (k === 'device_id') return `<td><code class="id" data-id="${esc(r.device_id)}" title="${esc(r.device_id)} (click to copy)">${esc(String(r.device_id ?? '').slice(0, 10))}…</code></td>`;
+    if (k === 'locale') return `<td>${esc(country(r.locale) ?? '—')}</td>`;
+    return `<td class="${n ? 'n' : ''}">${esc(r[k] ?? '—')}</td>`;
+  }).join('')}</tr>`).join('') || `<tr><td colspan="${COLUMNS.length}" class="empty">Nobody matches</td></tr>`;
+}
+
+function exportCsv() {
+  if (!shown.length) return;
+  const keys = Object.keys(shown[0]);
+  // A cell starting with = + - @ would run as a formula in a spreadsheet, so it gets a leading quote.
+  const cell = (v) => { let s = v === null || v === undefined ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v); if (/^[=+\-@]/.test(s)) s = `'${s}`; return `"${s.replace(/"/g, '""')}"`; };
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([[keys.join(','), ...shown.map((r) => keys.map((k) => cell(r[k])).join(','))].join('\n')], { type: 'text/csv' }));
+  link.download = 'codedo-users.csv';
+  link.click();
+}
+
+function showSetup(message = '') { $('status').hidden = true; $('app').hidden = true; $('setup').hidden = false; $('setupError').textContent = message; }
+
+function show(saved) {
+  everyone = saved.rows;
+  $('status').hidden = true; $('setup').hidden = true; $('app').hidden = false;
+  $('updated').textContent = saved.syncedAt
+    ? `Last synced ${new Date(saved.syncedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}`
+    : 'Never synced. Press Sync to fetch your data.';
+  render();
+}
+
+/** Opening the page: only the copy saved in this browser. */
+function load() {
+  let saved = { rows: [], syncedAt: null };
+  try { saved = JSON.parse(localStorage.getItem(DATA_KEY)) || saved; } catch { /* never synced */ }
+  show(saved);
+}
+
+async function fetchUsers(key) {
+  const rows = [];
+  for (let from = 0; ; from += 1000) {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/app_users?select=*&order=updated_at.desc`, { headers: { apikey: key, Authorization: `Bearer ${key}`, Range: `${from}-${from + 999}` } });
+    if (!res.ok) {
+      const detail = await res.json().catch(() => ({}));
+      const error = new Error(detail.code === '42501'
+        ? 'The key is not allowed to read the table yet. In Supabase > SQL Editor, run:  grant select on public.app_users to service_role;'
+        : `Supabase answered ${res.status}: ${detail.message || 'request refused'}`);
+      error.badKey = res.status === 401 || res.status === 403;
+      throw error;
+    }
+    const page = await res.json();
+    rows.push(...page);
+    if (page.length < 1000) return rows;
+  }
+}
+
+/** The Sync button: the only thing that fetches from Supabase. On a failure the saved data stays as it was. */
+async function sync() {
+  if (!secret) return showSetup();
+  $('sync').disabled = $('save').disabled = true; $('sync').textContent = 'Syncing…'; $('syncError').textContent = '';
+  try {
+    const saved = { rows: await fetchUsers(secret), syncedAt: new Date().toISOString() };
+    try { localStorage.setItem(DATA_KEY, JSON.stringify(saved)); } catch { $('syncError').textContent = 'Too much data to save in this browser: it is shown, but not kept.'; }
+    show(saved);
+  } catch (e) {
+    if (e.badKey) { secret = ''; showSetup(e.message); }
+    else if ($('setup').hidden) $('syncError').textContent = `Sync failed: ${e.message}`;
+    else $('setupError').textContent = `Sync failed: ${e.message}`;
+  } finally { $('sync').disabled = $('save').disabled = false; $('sync').textContent = '⟳ Sync'; }
+}
+
+$('save').onclick = () => {
+  const key = $('key').value.trim();
+  if (key.startsWith('sb_')) { $('setupError').textContent = 'Supabase does not allow sb_ keys in a web page. Use the service_role key from the Legacy API keys tab.'; return; }
+  if (!/^eyJ[\w.-]+$/.test(key)) { $('setupError').textContent = 'Paste the whole service_role key. It starts with eyJ.'; return; }
+  secret = key; $('key').value = ''; $('setupError').textContent = ''; sync();
+};
+$('cancel').onclick = load;
+$('key').onkeydown = (e) => { if (e.key === 'Enter') $('save').click(); };
+$('sync').onclick = sync;
+$('forget').onclick = () => { if (confirm('Delete the saved data from this browser?')) { localStorage.removeItem(DATA_KEY); secret = ''; load(); } };
+$('emails').onclick = () => {
+  const typed = prompt('Your own email addresses, separated by commas:', myEmails.join(', '));
+  if (typed === null) return;
+  myEmails = typed.split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
+  localStorage.setItem(EMAILS_KEY, JSON.stringify(myEmails));
+  render();
+};
+$('range').onchange = render;
+$('mine').onchange = render;
+$('search').oninput = render;
+$('who').onchange = render;
+$('csv').onclick = exportCsv;
+$('body').onclick = async (e) => {
+  const cell = e.target.closest('.id');
+  if (!cell) return;
+  await navigator.clipboard.writeText(cell.dataset.id);
+  const was = cell.textContent;
+  cell.textContent = 'Copied';
+  setTimeout(() => { cell.textContent = was; }, 900);
+};
+$('head').onclick = (e) => { const key = e.target.dataset.key; if (!key) return; sortDown = key === sortKey ? !sortDown : true; sortKey = key; render(); };
+load();
+</script>
+</body>
+</html>
