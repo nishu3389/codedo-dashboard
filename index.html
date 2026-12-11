@@ -326,15 +326,17 @@ $('cancel').onclick = load;
 $('key').onkeydown = (e) => { if (e.key === 'Enter') $('save').click(); };
 $('sync').onclick = sync;
 $('forget').onclick = () => { if (confirm('Delete the saved data from this browser?')) { localStorage.removeItem(DATA_KEY); secret = ''; load(); } };
-$('emails').onclick = () => {
+function askEmails() {
   const typed = prompt('Your own email addresses, separated by commas:', myEmails.join(', '));
   if (typed === null) return;
   myEmails = typed.split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
   localStorage.setItem(EMAILS_KEY, JSON.stringify(myEmails));
   render();
-};
+}
+$('emails').onclick = askEmails;
 $('range').onchange = render;
-$('mine').onchange = render;
+// The first time, the switch asks which emails are yours (until it knows, there is nothing for it to show or hide).
+$('mine').onchange = () => { if (!myEmails.length) askEmails(); render(); };
 $('search').oninput = render;
 $('who').onchange = render;
 $('csv').onclick = exportCsv;
